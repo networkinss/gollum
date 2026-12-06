@@ -1,2 +1,5 @@
 # llama-go is cloned by build-llm.sh at a pinned commit, never committed (~260 MB).
 /third_party/
+
+# one-time scripts and scratch output
+/temp/

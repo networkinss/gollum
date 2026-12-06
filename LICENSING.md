@@ -82,6 +82,6 @@ future reader doesn't have to re-derive it.
 6. Resolve the `go.mod`/`build-llm.sh` llama-go pin mismatch
    (`v0.0.0-20260409130703-...` vs. the vetted `b8a6878`) before publishing —
    a consumer building with `-tags llm` today would get the unvetted commit.
-7. Drop the `replace github.com/tcpipuk/llama-go => ./third_party/llama-go`
+7. Drop the `replace github.com/networkinss/llama-go => ./third_party/llama-go`
    line from the published `go.mod`; keep local development wired through a
    `go.work` instead.

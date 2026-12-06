@@ -6,7 +6,8 @@ additional field-of-use restriction — see LICENSE for the full text of both.
 
 This product includes software developed by third parties:
 
-- llama-go (https://github.com/tcpipuk/llama-go)
+- llama-go (https://github.com/networkinss/llama-go, fork of
+  https://github.com/liminalpurple/llama-go, formerly tcpipuk/llama-go)
   Copyright (c) 2023 go-skynet authors
   Licensed under the MIT License. Used via `//go:build llm`; not linked
   into the default (non-CGO) build. See third_party/llama-go/LICENSE in

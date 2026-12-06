@@ -16,6 +16,8 @@ type ollamaBackend struct {
 	endpoint  string
 	model     string
 	maxTokens int
+	// contextSize, when > 0, is sent as num_ctx. 0 leaves Ollama's own default.
+	contextSize int
 	// apiKey, when non-empty, is sent as a bearer token. A local Ollama needs
 	// none; hosted Ollama-compatible endpoints require one.
 	apiKey string
@@ -67,6 +69,11 @@ func newOllamaBackend(endpoint, model string, maxTokens int, apiKey string, time
 // added to the non-streaming path and forgotten in the streaming one.
 func (o *ollamaBackend) genOptions(opts GenerateOptions) map[string]any {
 	m := map[string]any{"num_predict": o.maxTokens}
+	// Without num_ctx Ollama silently truncates the prompt to its own default
+	// window (2048-4096 tokens), whatever the caller configured.
+	if o.contextSize > 0 {
+		m["num_ctx"] = o.contextSize
+	}
 	if opts.MaxTokens > 0 {
 		m["num_predict"] = opts.MaxTokens
 	}
@@ -261,4 +268,17 @@ func (o *ollamaBackend) Available() bool {
 
 func (o *ollamaBackend) Close() error {
 	return nil
+}
+
+// newOllamaFromConfig builds an Ollama backend for endpoint, carrying the
+// configured context size.
+func newOllamaFromConfig(endpoint string, cfg Config) (*ollamaBackend, error) {
+	b, err := newOllamaBackend(endpoint, cfg.Model, cfg.MaxTokens, cfg.APIKey, cfg.requestTimeout())
+	if err != nil {
+		return nil, err
+	}
+	if cfg.ContextSize > 0 {
+		b.contextSize = cfg.ContextSize
+	}
+	return b, nil
 }

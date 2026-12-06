@@ -4,14 +4,14 @@ A multi-backend LLM inference library for Go. Provides a unified `Backend` inter
 
 ## Why Gollum instead of using llama-go directly?
 
-[tcpipuk/llama-go](https://github.com/tcpipuk/llama-go) is an excellent Go binding for llama.cpp, but it only does local embedded inference via CGO. Gollum builds on top of it to provide:
+[liminalpurple/llama-go](https://github.com/liminalpurple/llama-go) (formerly `tcpipuk/llama-go`) is an excellent Go binding for llama.cpp, but it only does local embedded inference via CGO. Gollum builds on top of it to provide:
 
 - **Multiple backends** — Ollama (local or remote) and embedded llama-go behind a single `Backend` interface. Callers use `Analyze(ctx, systemPrompt, userPrompt)` regardless of which backend is active.
 - **Auto-detection** — `gollum.New()` with `"auto"` probes for a running Ollama instance and falls back to the embedded backend. The caller doesn't need to know which backend is available.
 - **No CGO by default** — `go get github.com/networkinss/gollum` gives you the Ollama backend with zero CGO dependencies. The embedded llama-go backend is opt-in via `-tags llm`.
 - **Model download** — Download GGUF model files from Hugging Face with SHA256 integrity verification.
 
-If you only need direct embedded inference, use `tcpipuk/llama-go` directly. Gollum is for when you want multiple backend options behind a single interface.
+If you only need direct embedded inference, use `liminalpurple/llama-go` directly. Gollum is for when you want multiple backend options behind a single interface.
 
 ## Installation
 
@@ -29,10 +29,13 @@ To enable the embedded llama-go backend:
 git clone https://github.com/networkinss/gollum
 cd gollum
 ./build-llm.sh
+export LIBRARY_PATH=$PWD/third_party/llama-go C_INCLUDE_PATH=$PWD/third_party/llama-go
 go build -tags llm
 ```
 
-`build-llm.sh` clones `tcpipuk/llama-go` at the pinned commit into the gitignored `third_party/` and builds `libbinding.a`; there is no submodule on this repo itself. Prerequisites: `gcc`, `g++`, `make` (`sudo apt install build-essential`).
+llama-go's cgo flags carry no `-L` path, so the Go linker finds its static archives only through `LIBRARY_PATH` (`C_INCLUDE_PATH` for the headers). Go 1.27.4 or newer is required.
+
+`build-llm.sh` clones llama-go at the pinned commit from the networkinss fork (`github.com/networkinss/llama-go`, which only changes the module path against upstream `liminalpurple/llama-go`) into the gitignored `third_party/` and builds `libbinding.a`; there is no submodule on this repo itself. Prerequisites: `gcc`, `g++`, `make` (`sudo apt install build-essential`).
 
 ## Usage
 

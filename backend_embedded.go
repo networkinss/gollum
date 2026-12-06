@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	llama "github.com/tcpipuk/llama-go"
+	llama "github.com/networkinss/llama-go"
 )
 
 // embeddedBackend runs inference locally using llama-go (CPU).

@@ -4,7 +4,7 @@ Guidance for Claude Code (claude.ai/code) working in this repository.
 
 ## What this is
 
-Gollum is a standalone Go library: a multi-backend LLM inference abstraction (`Backend` interface) over Ollama's HTTP API and embedded llama.cpp inference via `tcpipuk/llama-go`. It was extracted on 2026-09-17 from two consumer projects — **edith** (Edithor, at `libs/gollum/`) and **agippy** — where it had lived as copy-pasted, unversioned source. Both consumers will move to `go get github.com/networkinss/gollum` once this repo is tagged; until then this repo is the source of truth and the copies in edith/agippy are stale forks that should not diverge further.
+Gollum is a standalone Go library: a multi-backend LLM inference abstraction (`Backend` interface) over Ollama's HTTP API and embedded llama.cpp inference via `llama-go` (networkinss fork of `liminalpurple/llama-go`). It was extracted on 2026-09-17 from two consumer projects — **edith** (Edithor, at `libs/gollum/`) and **agippy** — where it had lived as copy-pasted, unversioned source. Both consumers will move to `go get github.com/networkinss/gollum` once this repo is tagged; until then this repo is the source of truth and the copies in edith/agippy are stale forks that should not diverge further.
 
 ## Licence
 
@@ -23,13 +23,11 @@ Practical implications for anyone touching this repo:
 
 ## The llama-go pin
 
-`build-llm.sh` clones `tcpipuk/llama-go` at a pinned short commit (`LLAMA_PIN`, currently `b8a6878`, 2026-05-03 — the last commit on Go 1.26.2 with static linkage by default; anything before it links dynamically and the resulting binary won't start, checkable via `ldd`) into the gitignored `third_party/llama-go`, then builds `libbinding.a`. `go.mod`'s `require github.com/tcpipuk/llama-go` line (pinned as pseudo-version `v0.0.0-20260503093322-b8a687898fa2`) and the local `replace ... => ./third_party/llama-go` must resolve to **that same commit** — a `go.mod` `require` pseudo-version that doesn't match `LLAMA_PIN` is a latent bug (masked locally by the `replace`, but a real risk for anyone who forks this repo, edits `go.mod`, or tries to consume `-tags llm` without running `build-llm.sh` first — `go mod tidy` without `third_party/` present would silently resolve `require` to whatever's actually on the module proxy, reintroducing drift). If you bump `LLAMA_PIN`, update the `require` line's pseudo-version to match in the same change (`git log -1 --format='%cI' <commit>` for the UTC timestamp, `git rev-parse <commit>` for the hash — Go pseudo-versions use `v0.0.0-yyyymmddhhmmss-<12-hex-hash>`), and check whether the new commit needs a newer Go toolchain (llama-go HEAD has required Go 1.27 in the past against this repo's Go 1.26.2).
+`build-llm.sh` clones **the networkinss fork** `github.com/networkinss/llama-go` at a pinned short commit (`LLAMA_PIN`, currently `5ad4540`, 2026-12-06: upstream `fe7f9f5` plus one commit that changes the module path; requires Go 1.27.4) into the gitignored `third_party/llama-go`, then builds `libbinding.a`. Why a fork: upstream (`liminalpurple/llama-go`, formerly `tcpipuk/llama-go`, itself a fork of the dead `go-skynet/go-llama.cpp`) rewrote its history and the earlier pins `b8a6878` and `53d622f` vanished (found 2026-12-06), so nobody could rebuild `-tags llm`. The fork carries the module path `github.com/networkinss/llama-go` so that `go.mod`'s `require` resolves against the fork, never upstream; its `FORK.md` describes how to sync (merge upstream `main`, re-run the module-path replacement on `go.mod` and `*.go`). `go.mod`'s `require github.com/networkinss/llama-go` line (pseudo-version `v0.0.0-20261206101248-5ad45405866d`) and the local `replace ... => ./third_party/llama-go` must resolve to **that same commit**. A `require` pseudo-version that doesn't match `LLAMA_PIN` is a latent bug: the local `replace` hides it, but anyone who forks this repo, edits `go.mod`, or uses `-tags llm` without running `build-llm.sh` first gets the wrong commit, because `go mod tidy` without `third_party/` resolves `require` from the module proxy. If you bump `LLAMA_PIN`, update the `require` pseudo-version in the same change (`v0.0.0-yyyymmddhhmmss-<12-hex-hash>`, UTC commit time from `TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M%S <commit>`), and check the Go version in llama-go's `go.mod` at the new commit. Static linkage is the default since llama-go's 2026-05-03 commits; older commits link dynamically and the binary won't start (check with `ldd`).
 
 ## Consumers
 
-**edith has moved off the vendored copy** (2026-09-17): it now has a real `require github.com/networkinss/gollum v0.1.0` in its `go.mod`, and `libs/gollum/` is deleted. Only the llama-go `replace` remains on its side, which is needed for the local CGO build regardless.
-
-agippy's status is unverified from here — check before assuming, and it may still carry a `replace` to a vendored copy.
+Both consumers use the real module, no vendored copy (status 2026-12-06): **edith** requires `gollum v0.5.0` (vendored `libs/gollum/` deleted 2026-09-17), **agippy** requires `gollum v0.5.0` with llama-go at `libs/llama-go`. Each keeps its own llama-go `replace` and `build-llm.sh` for the local CGO build. Both still point at `tcpipuk/llama-go` and have to move to v0.6.0 and the `networkinss/llama-go` fork (handovers: `handover-to/archive/gollum/2026-12-06-llama-go-pin-unreachable.md`, `handover-to/edithor/2026-12-06-gollum-v0.6.0-llama-go-fork.md` in the meta repo).
 
 The practical consequence: **a change in this repo does not reach edith until it is pushed and tagged.** There is no `replace` bridging them any more, so "it works locally" means the local checkout, not the consumer. Bump the tag and the consumer's `require` in the same change, or the consumer silently keeps the old behaviour.
 
@@ -62,7 +60,10 @@ same change.
 
 ```bash
 go test ./...              # default build, Ollama backend only
-go test -tags llm ./...    # needs ./build-llm.sh run first
+export LIBRARY_PATH=$PWD/third_party/llama-go C_INCLUDE_PATH=$PWD/third_party/llama-go
+go test -tags llm ./...    # needs ./build-llm.sh run first and the export above
 ```
+
+llama-go has no `-L` in its cgo flags; without `LIBRARY_PATH` the link fails with `cannot find -lbinding` (and `-lllama`, `-lggml`, ...). `build-llm.sh` builds with `-DLLAMA_OPENSSL=OFF`; without it, llama.cpp links cpp-httplib against OpenSSL whenever `libssl-dev` is installed, and the Go link fails with undefined `SSL_*` symbols because llama-go doesn't link `-lssl -lcrypto`.
 
 No test suite depends on a real Ollama server or real GGUF model being present — keep it that way; mock/stub the HTTP and CGO boundaries rather than requiring external services in CI.

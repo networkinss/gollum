@@ -495,3 +495,30 @@ func TestOllamaForwardsAnExplicitRepeatPenalty(t *testing.T) {
 		t.Errorf("repeat_last_n = %v, want 128", got)
 	}
 }
+
+func TestContextSizeIsSentAsNumCtx(t *testing.T) {
+	var seen map[string]any
+	srv := captureOptions(t, &seen)
+	b, err := newOllamaFromConfig(srv.URL, Config{Model: "m", ContextSize: 32768})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Analyze(context.Background(), "s", "u"); err != nil {
+		t.Fatal(err)
+	}
+	if got := seen["num_ctx"]; got != float64(32768) {
+		t.Fatalf("num_ctx = %v, want 32768", got)
+	}
+}
+
+func TestZeroContextSizeOmitsNumCtx(t *testing.T) {
+	var seen map[string]any
+	srv := captureOptions(t, &seen)
+	b, _ := newOllamaFromConfig(srv.URL, Config{Model: "m"})
+	if _, err := b.Analyze(context.Background(), "s", "u"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := seen["num_ctx"]; ok {
+		t.Fatal("num_ctx sent with ContextSize 0")
+	}
+}

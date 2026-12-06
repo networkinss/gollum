@@ -158,8 +158,11 @@ type Config struct {
 	MaxTokens int `json:"max_tokens"`
 	// Threads sets CPU thread count for the embedded backend.
 	Threads int `json:"threads"`
-	// ContextSize sets the context window size in tokens for the embedded backend.
-	// 0 means use the model's native maximum context length.
+	// ContextSize sets the context window size in tokens. The embedded backend
+	// uses it as the llama.cpp context (0 = the model's native maximum); the
+	// Ollama backend sends it as num_ctx (0 = Ollama's own default, typically
+	// 2048-4096). A hosted endpoint that ignores num_ctx is not an error.
+	// A larger context makes a CPU-only request much slower; see TimeoutSec.
 	ContextSize int `json:"context_size"`
 	// Verbose enables detailed llama.cpp logging and model loading output.
 	// When false (default), only errors are logged and loading progress is suppressed.
@@ -226,9 +229,9 @@ func New(cfg Config) (Backend, error) {
 		if cfg.Endpoint == "" {
 			return nil, fmt.Errorf("gollum: remote backend requires endpoint")
 		}
-		return newOllamaBackend(cfg.Endpoint, cfg.Model, cfg.MaxTokens, cfg.APIKey, cfg.requestTimeout())
+		return newOllamaFromConfig(cfg.Endpoint, cfg)
 	case "ollama":
-		return newOllamaBackend(defaultOllamaEndpoint, cfg.Model, cfg.MaxTokens, cfg.APIKey, cfg.requestTimeout())
+		return newOllamaFromConfig(defaultOllamaEndpoint, cfg)
 	case "embedded":
 		return newEmbeddedBackend(cfg)
 	case "auto", "":
@@ -241,7 +244,7 @@ func New(cfg Config) (Backend, error) {
 // autoDetect probes for a local Ollama instance, then falls back to embedded.
 func autoDetect(cfg Config) (Backend, error) {
 	if endpoint, ok := DiscoverLocalOllama(); ok {
-		b, err := newOllamaBackend(endpoint, cfg.Model, cfg.MaxTokens, cfg.APIKey, cfg.requestTimeout())
+		b, err := newOllamaFromConfig(endpoint, cfg)
 		if err == nil {
 			return b, nil
 		}
